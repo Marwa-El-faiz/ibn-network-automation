@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Secrets et environnement
+.vault_pass
+.env
+*.pem
+id_*
