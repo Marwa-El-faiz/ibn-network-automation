@@ -1,0 +1,19 @@
+---
+- name: Collecter les configurations des routeurs
+  hosts: cisco
+  gather_facts: false
+
+  tasks:
+    - name: Lire la running-config
+      cisco.ios.ios_command:
+        commands:
+          - show running-config
+      register: running
+
+    - name: Enregistrer la configuration dans backups/ (sans secrets)
+      ansible.builtin.copy:
+        dest: "{{ playbook_dir }}/../backups/{{ inventory_hostname }}.cfg"
+        mode: "0644"
+        content: |
+          {{ running.stdout[0].splitlines() | reject('search', 'secret|password|^Building|^Current configuration|^! (Last|NVRAM)') | join('\n') }}
+      delegate_to: localhost
