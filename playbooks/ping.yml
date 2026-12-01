@@ -1,0 +1,13 @@
+---
+- name: Test de connexion aux routeurs Cisco
+  hosts: cisco
+  gather_facts: false
+
+  tasks:
+    - name: Collecter les informations de base
+      cisco.ios.ios_facts:
+        gather_subset: min
+
+    - name: Afficher le nom et la version IOS
+      ansible.builtin.debug:
+        msg: "{{ ansible_net_hostname }} - IOS {{ ansible_net_version }}"
