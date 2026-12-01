@@ -1,0 +1,54 @@
+---
+- name: Vérifier la conformité des routeurs avec l'intention
+  hosts: cisco
+  gather_facts: false
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/all.yml"
+  vars:
+    cible: "{{ routers[inventory_hostname] }}"
+
+  tasks:
+    - name: Lire la running-config
+      cisco.ios.ios_command:
+        commands:
+          - show running-config
+      register: running
+
+    - name: Lire la configuration de chaque interface de données
+      cisco.ios.ios_command:
+        commands:
+          - "show running-config interface {{ item.key }}"
+      loop: "{{ cible.interfaces | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: iface
+
+    - name: Vérifier le hostname
+      ansible.builtin.assert:
+        that:
+          - "('hostname ' ~ cible.hostname) in running.stdout_lines[0]"
+        success_msg: "{{ inventory_hostname }} : hostname CONFORME ({{ cible.hostname }})"
+        fail_msg: "{{ inventory_hostname }} : DÉRIVE sur le hostname, attendu {{ cible.hostname }}"
+
+    - name: Vérifier les interfaces
+      ansible.builtin.assert:
+        that:
+          - ligne in (item.stdout[0].splitlines() | map('trim') | list)
+        success_msg: "{{ inventory_hostname }} : {{ item.item.key }} CONFORME"
+        fail_msg: "{{ inventory_hostname }} : DÉRIVE sur {{ item.item.key }}, attendu {{ attendu.ip }} {{ attendu.mask }}"
+      vars:
+        attendu: "{{ cible.interfaces[item.item.key] }}"
+        ligne: "ip address {{ attendu.ip }} {{ attendu.mask }}"
+      loop: "{{ iface.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+    - name: Vérifier les routes statiques
+      ansible.builtin.assert:
+        that:
+          - "('ip route ' ~ item.network ~ ' ' ~ item.mask ~ ' ' ~ item.next_hop) in running.stdout_lines[0]"
+        success_msg: "{{ inventory_hostname }} : route {{ item.network }} CONFORME"
+        fail_msg: "{{ inventory_hostname }} : DÉRIVE, route {{ item.network }} {{ item.mask }} via {{ item.next_hop }} absente"
+      loop: "{{ cible.static_routes }}"
+      loop_control:
+        label: "{{ item.network }} via {{ item.next_hop }}"
