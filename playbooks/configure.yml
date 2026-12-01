@@ -1,0 +1,33 @@
+---
+- name: Appliquer la configuration cible (intention)
+  hosts: cisco
+  gather_facts: false
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/all.yml"
+  vars:
+    cible: "{{ routers[inventory_hostname] }}"
+
+  tasks:
+    - name: Appliquer le hostname
+      cisco.ios.ios_config:
+        lines:
+          - "hostname {{ cible.hostname }}"
+
+    - name: Configurer les interfaces de données
+      cisco.ios.ios_config:
+        parents: "interface {{ item.key }}"
+        lines:
+          - "ip address {{ item.value.ip }} {{ item.value.mask }}"
+          - "no shutdown"
+      loop: "{{ cible.interfaces | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Configurer les routes statiques
+      cisco.ios.ios_config:
+        lines:
+          - "ip route {{ item.network }} {{ item.mask }} {{ item.next_hop }}"
+        save_when: modified
+      loop: "{{ cible.static_routes }}"
+      loop_control:
+        label: "{{ item.network }} via {{ item.next_hop }}"
